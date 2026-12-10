@@ -1,0 +1,7 @@
+__pycache__/
+*.py[c]
+.env
+.venv/
+test-results/
+playwright-report/
+gitignore-files/

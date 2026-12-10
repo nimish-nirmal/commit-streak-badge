@@ -1,0 +1,95 @@
+name: Update Cards
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+    inputs:
+      username:
+        description: "GitHub username to generate card for"
+        required: true
+        type: string
+      theme:
+        description: "Theme name"
+        required: false
+        type: string
+        default: "default"
+      options:
+        description: "Extra query-style options (k=v&k=v)"
+        required: false
+        type: string
+        default: ""
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+concurrency:
+  group: update-cards
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Resolve targets
+        id: resolve
+        run: |
+          set -euo pipefail
+          targets_file="${RUNNER_TEMP}/targets.txt"
+          : > "$targets_file"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            U="${{ github.event.inputs.username }}"
+            T="${{ github.event.inputs.theme }}"
+            O="${{ github.event.inputs.options }}"
+            printf '%s\t%s\t%s\n' "$U" "$T" "$O" >> "$targets_file"
+          elif [ "${{ github.event_name }}" = "issues" ]; then
+            body="${{ github.event.issue.body }}"
+            # parse "streak-card: <username>" optionally "theme=<name>"
+            line=$(printf '%s\n' "$body" | grep -i -E 'streak-card:' | head -n1 || true)
+            U=$(printf '%s\n' "$line" | sed -E 's/.*streak-card:[[:space:]]*([^[:space:]]+).*/\1/i')
+            T=$(printf '%s\n' "$line" | grep -oE 'theme=[A-Za-z0-9-]+' | head -n1 | cut -d= -f2 || true)
+            [ -z "$T" ] && T="default"
+            # validate username regex
+            if ! printf '%s' "$U" | grep -qE '^(?!.*--)[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$'; then
+              echo "Invalid username: $U"; exit 1
+            fi
+            # sanitize theme to known list
+            case "$T" in
+              default|dark|highcontrast|transparent|ember|midnight|ocean|forest|violet|rose|gold|cyber|coffee|nordic|night|warm-dark|pastel|mint|lavender|coral|mono|slate|sunset-gradient|sunrise-gradient|ocean-gradient|aurora) ;;
+              *) T="default" ;;
+            esac
+            printf '%s\t%s\t%s\n' "$U" "$T" "" >> "$targets_file"
+          else
+            # scheduled: regenerate every existing card with default theme
+            for f in cards/*.svg; do
+              [ -e "$f" ] || continue
+              U=$(basename "$f" .svg)
+              printf '%s\t%s\t%s\n' "$U" "default" "" >> "$targets_file"
+            done
+          fi
+          echo "targets_file=$targets_file" >> "$GITHUB_OUTPUT"
+      - name: Generate cards
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r U T O; do
+            [ -z "$U" ] && continue
+            if [ -n "$O" ]; then
+              PYTHONPATH=src/python GITHUB_TOKEN="${{ secrets.STREAK_TOKEN || secrets.GITHUB_TOKEN }}" python3 -m commit_streak.cli --user "$U" --theme "$T" --options "$O" --output "cards/$U.svg"
+            else
+              PYTHONPATH=src/python GITHUB_TOKEN="${{ secrets.STREAK_TOKEN || secrets.GITHUB_TOKEN }}" python3 -m commit_streak.cli --user "$U" --theme "$T" --output "cards/$U.svg"
+            fi
+          done < "${{ steps.resolve.outputs.targets_file }}"
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cards
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore(cards): update hosted streak cards"
+            git push
+          fi
