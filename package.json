@@ -1,0 +1,14 @@
+{
+  "name": "commit-streak-badge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub contribution streak SVG card generator (Python + JavaScript).",
+  "scripts": {
+    "test": "node --test tests/js/index.mjs",
+    "demo": "PYTHONPATH=src/python python3 -m commit_streak.server"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

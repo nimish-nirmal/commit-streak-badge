@@ -1,0 +1,29 @@
+name: "GitHub Commit Streak Card"
+description: "Generate a GitHub contribution streak SVG card."
+inputs:
+  user:
+    description: "GitHub username"
+    required: true
+  theme:
+    description: "Theme name"
+    required: false
+    default: "default"
+  mode:
+    description: "Mode to embed in options (e.g. daily)"
+    required: false
+    default: "daily"
+  options:
+    description: "Extra query-style options (k=v&k=v)"
+    required: false
+    default: ""
+  output_path:
+    description: "Relative output path in the workspace"
+    required: false
+    default: "profile/streak.svg"
+  token:
+    description: "GitHub token (leave empty to use GITHUB_TOKEN env/secrets provided by caller workflow)"
+    required: false
+    default: ""
+runs:
+  using: "docker"
+  image: "Dockerfile"

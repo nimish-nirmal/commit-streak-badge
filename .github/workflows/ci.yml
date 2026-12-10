@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: py_compile
+        run: python3 -m py_compile src/python/commit_streak/*.py
+      - name: unittest (if present)
+        run: |
+          if [ -d tests/python ]; then
+            PYTHONPATH=src/python python3 -m unittest discover -s tests/python -v
+          else
+            echo "No tests/python dir; skipping"
+          fi
+      - name: CLI smoke
+        run: PYTHONPATH=src/python python3 -m commit_streak.cli --demo --user octocat --theme dark --output /tmp/demo.svg && test -s /tmp/demo.svg
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: npm test
+        run: npm test
