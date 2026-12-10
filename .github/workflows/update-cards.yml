@@ -92,5 +92,5 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "chore(cards): update hosted streak cards"
-            git push
+            git push origin HEAD:cards-update
           fi
