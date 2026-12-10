@@ -65,7 +65,7 @@ def main(argv=None) -> int:
                 return 1
         except (TypeError, ValueError):
             return 1
-    elif status != 200 or "<title>GitHub Streak</title>" not in body:
+    elif status != 200:
         return 1
     return 0
 
