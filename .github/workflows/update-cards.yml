@@ -51,8 +51,9 @@ jobs:
             U=$(printf '%s\n' "$line" | sed -E 's/.*streak-card:[[:space:]]*([^[:space:]]+).*/\1/i')
             T=$(printf '%s\n' "$line" | grep -oE 'theme=[A-Za-z0-9-]+' | head -n1 | cut -d= -f2 || true)
             [ -z "$T" ] && T="default"
-            # validate username regex
-            if ! printf '%s' "$U" | grep -qE '^(?!.*--)[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$'; then
+            # validate username regex (POSIX-compatible: no lookahead)
+            if printf '%s' "$U" | grep -q -- '--' ||
+               ! printf '%s' "$U" | grep -qE '^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$'; then
               echo "Invalid username: $U"; exit 1
             fi
             # sanitize theme to known list
